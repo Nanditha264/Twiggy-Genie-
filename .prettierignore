@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+.pnpm-store
+dataset/raw
+*.txt
+*.zip
+pnpm-lock.yaml

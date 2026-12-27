@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Prisma generated artifacts (if customized outside node_modules)
+apps/commerce-api/prisma/generated/
+
+# Evaluation outputs (generated reports)
+evals/results/
+evaluation/reports/
+
+# Original local assignment archive (preserve locally, do not commit if publishing clean repo)
+*.zip

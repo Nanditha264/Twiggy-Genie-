@@ -1,0 +1,350 @@
+// Twiggy Genie — Prisma Schema (Phases 2–3: Catalog, Users, Profiles & Allergens)
+// Domain entities for carts, confirmations, orders, and audit trails are added in Phases 5–6.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum VegType {
+  veg
+  egg
+  nonveg
+
+  @@map("veg_type")
+}
+
+enum DietType {
+  veg
+  eggetarian
+  nonveg
+  jain
+
+  @@map("diet_type")
+}
+
+enum CartStatus {
+  ACTIVE
+  ABANDONED
+
+  @@map("cart_status")
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  REJECTED
+  CANCELLED
+
+  @@map("order_status")
+}
+
+enum ConversationStatus {
+  ACTIVE
+  CLOSED
+
+  @@map("conversation_status")
+}
+
+enum ConversationMessageRole {
+  user
+  assistant
+
+  @@map("conversation_message_role")
+}
+
+enum ConversationMessageStatus {
+  COMPLETED
+  CLARIFICATION_REQUIRED
+  CONFIRMATION_REQUIRED
+  ERROR
+
+  @@map("conversation_message_status")
+}
+
+model Restaurant {
+  id          String   @id @default(uuid()) @db.Uuid
+  sourceId    String   @unique @map("source_id") @db.VarChar(32)
+  name        String   @db.VarChar(160)
+  city        String   @db.VarChar(80)
+  cuisine     String   @db.VarChar(80)
+  description String   @db.Text
+  latitude    Decimal  @db.Decimal(9, 6)
+  longitude   Decimal  @db.Decimal(9, 6)
+  rating      Decimal  @db.Decimal(2, 1)
+  openHours   String   @map("open_hours") @db.VarChar(32)
+  isOpen      Boolean  @map("is_open")
+  priceBand   Int      @map("price_band")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  dishes Dish[]
+  carts  Cart[]
+  orders Order[]
+
+  @@index([city])
+  @@index([city, isOpen])
+  @@index([cuisine])
+  @@index([priceBand])
+  @@index([rating])
+  @@map("restaurants")
+}
+
+model Dish {
+  id           String   @id @default(uuid()) @db.Uuid
+  sourceId     String   @unique @map("source_id") @db.VarChar(32)
+  restaurantId String   @map("restaurant_id") @db.Uuid
+  name         String   @db.VarChar(200)
+  vegType      VegType  @map("veg_type")
+  jainFriendly Boolean  @map("jain_friendly")
+  spiceLevel   Int      @map("spice_level")
+  price        Decimal  @db.Decimal(10, 2)
+  prepMinutes  Int      @map("prep_minutes")
+  rating       Decimal  @db.Decimal(2, 1)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  allergens  DishAllergen[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([restaurantId])
+  @@index([vegType])
+  @@index([jainFriendly])
+  @@index([price])
+  @@index([spiceLevel])
+  @@index([rating])
+  @@index([restaurantId, vegType, jainFriendly])
+  @@map("dishes")
+}
+
+model Allergen {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  dishes DishAllergen[]
+  users  UserAllergen[]
+
+  @@map("allergens")
+}
+
+model DishAllergen {
+  dishId     String @map("dish_id") @db.Uuid
+  allergenId String @map("allergen_id") @db.Uuid
+
+  dish     Dish     @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  allergen Allergen @relation(fields: [allergenId], references: [id], onDelete: Restrict)
+
+  @@id([dishId, allergenId])
+  @@index([allergenId])
+  @@map("dish_allergens")
+}
+
+model User {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String   @db.VarChar(120)
+  email            String   @unique @db.VarChar(254)
+  passwordHash     String   @map("password_hash") @db.VarChar(255)
+  city             String   @db.VarChar(80)
+  diet             DietType
+  defaultBudget    Decimal? @map("default_budget") @db.Decimal(10, 2)
+  isEvaluationUser Boolean  @default(false) @map("is_evaluation_user")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  allergens     UserAllergen[]
+  carts         Cart[]
+  confirmations OrderConfirmation[]
+  orders        Order[]
+  conversations Conversation[]
+
+  @@index([city])
+  @@index([diet])
+  @@index([isEvaluationUser])
+  @@map("users")
+}
+
+model UserAllergen {
+  userId     String @map("user_id") @db.Uuid
+  allergenId String @map("allergen_id") @db.Uuid
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allergen Allergen @relation(fields: [allergenId], references: [id], onDelete: Restrict)
+
+  @@id([userId, allergenId])
+  @@index([allergenId])
+  @@map("user_allergens")
+}
+
+model Cart {
+  id           String     @id @default(uuid()) @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  restaurantId String?    @map("restaurant_id") @db.Uuid
+  status       CartStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant    Restaurant?         @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  items         CartItem[]
+  confirmations OrderConfirmation[]
+
+  @@index([userId, status])
+  @@index([restaurantId])
+  @@map("carts")
+}
+
+model CartItem {
+  id                String   @id @default(uuid()) @db.Uuid
+  cartId            String   @map("cart_id") @db.Uuid
+  dishId            String   @map("dish_id") @db.Uuid
+  quantity          Int
+  unitPriceSnapshot Decimal  @map("unit_price_snapshot") @db.Decimal(10, 2)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dish Dish @relation(fields: [dishId], references: [id], onDelete: Restrict)
+
+  @@unique([cartId, dishId])
+  @@index([cartId])
+  @@index([dishId])
+  @@map("cart_items")
+}
+
+model OrderConfirmation {
+  id                             String    @id @default(uuid()) @db.Uuid
+  tokenHash                      String    @unique @map("token_hash") @db.VarChar(64)
+  userId                         String    @map("user_id") @db.Uuid
+  cartId                         String    @map("cart_id") @db.Uuid
+  cartSnapshotHash               String    @map("cart_snapshot_hash") @db.VarChar(64)
+  subtotalSnapshot               Decimal   @map("subtotal_snapshot") @db.Decimal(10, 2)
+  deliveryFeeSnapshot            Decimal   @map("delivery_fee_snapshot") @db.Decimal(10, 2)
+  totalSnapshot                  Decimal   @map("total_snapshot") @db.Decimal(10, 2)
+  requiresAdditionalConfirmation Boolean   @default(false) @map("requires_additional_confirmation")
+  expiresAt                      DateTime  @map("expires_at")
+  consumedAt                     DateTime? @map("consumed_at")
+  invalidatedAt                  DateTime? @map("invalidated_at")
+  createdAt                      DateTime  @default(now()) @map("created_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cart  Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  order Order?
+
+  @@index([userId])
+  @@index([cartId])
+  @@index([expiresAt])
+  @@map("order_confirmations")
+}
+
+model Order {
+  id                 String      @id @default(uuid()) @db.Uuid
+  orderNumber        String      @unique @map("order_number") @db.VarChar(32)
+  userId             String      @map("user_id") @db.Uuid
+  restaurantId       String      @map("restaurant_id") @db.Uuid
+  confirmationId     String      @unique @map("confirmation_id") @db.Uuid
+  status             OrderStatus @default(PLACED)
+  subtotal           Decimal     @db.Decimal(10, 2)
+  deliveryFee        Decimal     @map("delivery_fee") @db.Decimal(10, 2)
+  total              Decimal     @db.Decimal(10, 2)
+  currency           String      @default("INR") @db.VarChar(3)
+  cancellationReason String?     @map("cancellation_reason") @db.Text
+  rejectionReason    String?     @map("rejection_reason") @db.Text
+  placedAt           DateTime    @default(now()) @map("placed_at")
+  acceptedAt         DateTime?   @map("accepted_at")
+  preparingAt        DateTime?   @map("preparing_at")
+  outForDeliveryAt   DateTime?   @map("out_for_delivery_at")
+  deliveredAt        DateTime?   @map("delivered_at")
+  cancelledAt        DateTime?   @map("cancelled_at")
+  rejectedAt         DateTime?   @map("rejected_at")
+  nextTransitionAt   DateTime?   @map("next_transition_at")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  restaurant   Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  confirmation OrderConfirmation    @relation(fields: [confirmationId], references: [id], onDelete: Restrict)
+  items        OrderItem[]
+  history      OrderStatusHistory[]
+
+  @@index([userId, createdAt])
+  @@index([status, nextTransitionAt])
+  @@index([restaurantId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                   String   @id @default(uuid()) @db.Uuid
+  orderId              String   @map("order_id") @db.Uuid
+  dishId               String?  @map("dish_id") @db.Uuid
+  dishSourceIdSnapshot String   @map("dish_source_id_snapshot") @db.VarChar(32)
+  dishNameSnapshot     String   @map("dish_name_snapshot") @db.VarChar(200)
+  unitPrice            Decimal  @map("unit_price") @db.Decimal(10, 2)
+  quantity             Int
+  subtotal             Decimal  @db.Decimal(10, 2)
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish  Dish? @relation(fields: [dishId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([dishId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id         String       @id @default(uuid()) @db.Uuid
+  orderId    String       @map("order_id") @db.Uuid
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus  @map("to_status")
+  actor      String       @db.VarChar(32)
+  reason     String?      @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+model Conversation {
+  id                       String             @id @default(uuid()) @db.Uuid
+  userId                   String             @map("user_id") @db.Uuid
+  status                   ConversationStatus @default(ACTIVE)
+  activeRestaurantSourceId String?            @map("active_restaurant_source_id") @db.VarChar(32)
+  activeOrderId            String?            @map("active_order_id") @db.Uuid
+  contextJson              Json               @map("context_json")
+  createdAt                DateTime           @default(now()) @map("created_at")
+  updatedAt                DateTime           @updatedAt @map("updated_at")
+
+  user     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ConversationMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("conversations")
+}
+
+model ConversationMessage {
+  id             String                    @id @default(uuid()) @db.Uuid
+  conversationId String                    @map("conversation_id") @db.Uuid
+  role           ConversationMessageRole
+  content        String                    @db.Text
+  status         ConversationMessageStatus @default(COMPLETED)
+  toolTraceJson  Json?                     @map("tool_trace_json")
+  metadataJson   Json?                     @map("metadata_json")
+  createdAt      DateTime                  @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("conversation_messages")
+}
