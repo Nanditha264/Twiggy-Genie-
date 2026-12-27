@@ -11,14 +11,18 @@ dotenv.config();
 
 const mcpEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  MCP_HOST: z.string().trim().min(1).default("127.0.0.1"),
-  MCP_PORT: z.coerce.number().int().min(1).max(65535).default(4100),
+  MCP_HOST: z.string().trim().min(1).optional(),
+  MCP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  PORT: z.coerce.number().int().min(1).max(65535).optional(),
   MCP_PATH: z.string().trim().startsWith("/").default("/mcp"),
   MCP_ALLOWED_ORIGINS: z.string().trim().optional(),
   CORS_ORIGIN: z.string().trim().optional(),
 });
 
-export type McpEnv = z.infer<typeof mcpEnvSchema>;
+export type McpEnv = Omit<z.infer<typeof mcpEnvSchema>, "MCP_HOST" | "MCP_PORT"> & {
+  MCP_HOST: string;
+  MCP_PORT: number;
+};
 
 export function loadMcpEnv(): McpEnv {
   const result = mcpEnvSchema.safeParse(process.env);
@@ -28,7 +32,14 @@ export function loadMcpEnv(): McpEnv {
       .join("\n");
     throw new Error(`Invalid MCP server environment configuration:\n${formatted}`);
   }
-  return result.data;
+  const data = result.data;
+  return {
+    ...data,
+    // Bind to 0.0.0.0 in production containers/PaaS; keep loopback default for local dev.
+    MCP_HOST: data.MCP_HOST ?? (data.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1"),
+    // Respect platform-injected PORT (e.g. Render) when MCP_PORT is not explicitly overridden.
+    MCP_PORT: data.MCP_PORT ?? data.PORT ?? 4100,
+  };
 }
 
 export function getMcpAllowedOrigins(env: McpEnv): string[] {

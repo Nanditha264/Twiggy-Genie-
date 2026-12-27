@@ -1,0 +1,64 @@
+services:
+  - type: web
+    name: twiggy-genie-mcp
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm prisma:generate && pnpm --filter @twiggy/mcp-server... build
+    startCommand: pnpm --filter @twiggy/mcp-server start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MCP_HOST
+        value: 0.0.0.0
+      - key: MCP_PATH
+        value: /mcp
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: MCP_ALLOWED_ORIGINS
+        sync: false
+
+  - type: web
+    name: twiggy-genie-api
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm prisma:generate && pnpm --filter @twiggy/commerce-api... build
+    startCommand: pnpm --filter @twiggy/commerce-api start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 24h
+      - key: CORS_ORIGIN
+        sync: false
+      - key: MCP_SERVER_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_TIMEOUT_MS
+        value: "20000"
+      - key: GEMINI_MAX_RETRIES
+        value: "2"
+      - key: GEMINI_MAX_OUTPUT_TOKENS
+        value: "1024"
+      - key: AGENT_MAX_TOOL_CALLS
+        value: "6"
+      - key: ORDER_SIMULATOR_INTERVAL_MS
+        value: "15000"
+      - key: ORDER_HIGH_VALUE_THRESHOLD_INR
+        value: "2000"
+      - key: CONFIRMATION_EXPIRY_MINUTES
+        value: "5"

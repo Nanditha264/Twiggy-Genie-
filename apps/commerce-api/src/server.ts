@@ -9,9 +9,11 @@ validateProductionEnv(env);
 const app = createApp();
 let simulator: OrderSimulatorService | null = null;
 
-const server = app.listen(env.PORT, () => {
+const listenHost = env.NODE_ENV === "production" ? "0.0.0.0" : undefined;
+const onListen = () => {
   logger.info("Twiggy Commerce API started", {
     port: env.PORT,
+    host: listenHost ?? "default",
     environment: env.NODE_ENV,
     healthUrl: `http://localhost:${env.PORT}/api/health`,
   });
@@ -20,7 +22,11 @@ const server = app.listen(env.PORT, () => {
     simulator = new OrderSimulatorService(getPrismaClient());
     simulator.start();
   }
-});
+};
+
+const server = listenHost
+  ? app.listen(env.PORT, listenHost, onListen)
+  : app.listen(env.PORT, onListen);
 
 function shutdown(signal: string): void {
   logger.info("Shutdown signal received", { signal });
