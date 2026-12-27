@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.neon
+docs/
+evaluation/reports/
+node_modules/
+dist/
+coverage/
+*.zip
+*.txt
+*.log

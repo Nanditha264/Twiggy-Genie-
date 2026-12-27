@@ -9,8 +9,6 @@ coverage/
 *.tsbuildinfo
 
 # Environment and secrets
-.env
-.env.*
 !.env.example
 
 # Logs
@@ -20,7 +18,6 @@ npm-debug.log*
 pnpm-debug.log*
 
 # Editor / OS
-.vscode/
 .idea/
 .DS_Store
 Thumbs.db
@@ -34,3 +31,4 @@ evaluation/reports/
 
 # Original local assignment archive (preserve locally, do not commit if publishing clean repo)
 *.zip
+config.bat
